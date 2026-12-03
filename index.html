@@ -2,239 +2,247 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>凡人修仙传·微缩版</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>像素修仙传</title>
     <style>
-        * {
-            box-sizing: border-box;
+        body {
             margin: 0;
             padding: 0;
-            font-family: system-ui, -apple-system, sans-serif;
-        }
-        body {
-            background-color: #0d0f12;
-            color: #e1e4e8;
+            background: #111;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
             overflow: hidden;
+            touch-action: none;
         }
-        /* 手机容器比例 */
-        .phone-frame {
+        canvas {
+            border: 2px solid #333;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            background: linear-gradient(to bottom, #1a1a2e, #16213e);
+        }
+        /* 虚拟按键样式 */
+        .controls {
+            position: absolute;
+            bottom: 20px;
             width: 100%;
             max-width: 450px;
-            height: 100%;
-            max-height: 900px;
-            background: linear-gradient(135deg, #161b22 0%, #0d0f12 100%);
-            border: 2px solid #30363d;
-            display: flex;
-            flex-direction: column;
-            position: relative;
-            box-shadow: 0 0 20px rgba(0,0,0,0.8);
-        }
-        @media (min-width: 451px) {
-            .phone-frame {
-                border-radius: 30px;
-                height: 90vh;
-            }
-        }
-        /* 头部状态栏 */
-        .header {
-            padding: 20px;
-            border-bottom: 1px solid #30363d;
-            background: rgba(22, 27, 34, 0.8);
-        }
-        .realm {
-            font-size: 1.2rem;
-            color: #58a6ff;
-            margin-bottom: 5px;
-        }
-        .stats {
             display: flex;
             justify-content: space-between;
-            font-size: 0.9rem;
-            color: #8b949e;
+            padding: 0 20px;
+            box-sizing: border-box;
+            user-select: none;
         }
-        /* 中间日志与主区域 */
-        .main-view {
-            flex: 1;
-            padding: 20px;
-            overflow-y: auto;
+        .btn-group {
             display: flex;
-            flex-direction: column;
-            gap: 15px;
-        }
-        .console {
-            background: #010409;
-            border: 1px solid #30363d;
-            border-radius: 8px;
-            padding: 12px;
-            height: 200px;
-            overflow-y: auto;
-            font-family: monospace;
-            font-size: 0.85rem;
-            color: #7ee787;
-            display: flex;
-            flex-direction: column-reverse; /* 新消息在上面 */
-        }
-        .log-item {
-            margin-bottom: 4px;
-        }
-        /* 按钮操作区 */
-        .controls {
-            padding: 20px;
-            border-top: 1px solid #30363d;
-            background: rgba(22, 27, 34, 0.8);
-            display: grid;
-            grid-template-columns: 1fr 1fr;
             gap: 10px;
         }
-        .btn {
-            background: #21262d;
-            color: #c9d1d9;
-            border: 1px solid #30363d;
-            padding: 12px;
-            border-radius: 8px;
-            font-size: 1rem;
-            cursor: pointer;
-            transition: 0.2s;
-            text-align: center;
-        }
-        .btn:active {
-            background: #30363d;
-            transform: scale(0.98);
-        }
-        .btn-primary {
-            background: #1f6feb;
+        .game-btn {
+            width: 60px;
+            height: 60px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
             color: white;
-            border-color: #388bfd;
-            grid-column: span 2;
+            font-size: 18px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+            cursor: pointer;
         }
-        .btn-primary:active {
-            background: #1158c7;
-        }
-        /* 进度条 */
-        .progress-bar {
-            width: 100%;
-            height: 6px;
-            background: #30363d;
-            border-radius: 3px;
-            overflow: hidden;
-            margin-top: 5px;
-        }
-        .progress-fill {
-            height: 100%;
-            background: #58a6ff;
-            width: 0%;
-            transition: width 0.1s linear;
+        .game-btn:active {
+            background: rgba(255, 255, 255, 0.3);
         }
     </style>
 </head>
 <body>
 
-<div class="phone-frame">
-    <!-- 状态栏 -->
-    <div class="header">
-        <div class="realm" id="realmText">境界：凡人</div>
-        <div class="stats">
-            <span>修为: <span id="qiText">0</span>/<span id="maxQiText">100</span></span>
-            <span>灵石: <span id="灵石Text">0</span></span>
-        </div>
-        <div class="progress-bar">
-            <div class="progress-fill" id="progressFill"></div>
-        </div>
+    <div id="game-container">
+        <canvas id="gameCanvas" width="360" height="640"></canvas>
     </div>
 
-    <!-- 主视窗 -->
-    <div class="main-view">
-        <div style="font-size: 0.9rem; color: #8b949e;">修仙秘境日志：</div>
-        <div class="console" id="consoleBox">
-            <div class="log-item">>> 你踏入了修仙界，命运的齿轮开始转动……</div>
-        </div>
-    </div>
-
-    <!-- 操作区 -->
+    <!-- 手机端虚拟按键 -->
     <div class="controls">
-        <button class="btn btn-primary" onclick="cultivate()">闭关修炼</button>
-        <button class="btn" onclick="explore()">秘境寻宝</button>
-        <button class="btn" onclick="breakthrough()" style="color: #f85149;">渡劫突破</button>
+        <div class="btn-group">
+            <div class="game-btn" id="leftBtn">◀</div>
+            <div class="game-btn" id="rightBtn">▶</div>
+        </div>
+        <div class="btn-group">
+            <div class="game-btn" id="attackBtn">⚔</div>
+            <div class="game-btn" id="jumpBtn">▲</div>
+        </div>
     </div>
-</div>
 
-<script>
-    // 游戏数据
-    let game = {
-        qi: 0,
-        maxQi: 100,
-        spiritStones: 0,
-        realmIndex: 0,
-        realms: ["凡人", "炼气期", "筑基期", "金丹期", "元婴期", "化神期", "大乘期", "陆地神仙"]
-    };
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
 
-    function log(message) {
-        const consoleBox = document.getElementById('consoleBox');
-        const item = document.createElement('div');
-        item.className = 'log-item';
-        item.innerText = `[${new Date().toLocaleTimeString()}] ${message}`;
-        consoleBox.prepend(item);
-    }
+        // 游戏状态
+        let player = {
+            x: 50,
+            y: 450,
+            width: 24,
+            height: 36,
+            speed: 3,
+            vx: 0,
+            vy: 0,
+            jumpForce: -10,
+            gravity: 0.5,
+            isGrounded: false,
+            facing: 1, // 1: 右, -1: 左
+            isAttacking: false,
+            attackTimer: 0
+        };
 
-    function updateUI() {
-        document.getElementById('realmText').innerText = `境界：${game.realms[game.realmIndex]}`;
-        document.getElementById('qiText').innerText = Math.floor(game.qi);
-        document.getElementById('maxQiText').innerText = game.maxQi;
-        document.getElementById('灵石Text').innerText = game.spiritStones;
-        
-        let percent = (game.qi / game.maxQi) * 100;
-        document.getElementById('progressFill').style.width = `${percent}%`;
-    }
+        // 地面
+        const groundY = 500;
 
-    function cultivate() {
-        let gain = 10 + game.realmIndex * 5;
-        game.qi += gain;
-        log(`你吐纳天地灵气，修为增加 ${gain} 点。`);
-        if (game.qi >= game.maxQi) {
-            game.qi = game.maxQi;
-            log(`⚡ 体内灵气已满，可以尝试【渡劫突破】！`);
+        // 输入状态
+        const keys = {
+            left: false,
+            right: false
+        };
+
+        // 事件监听 (键盘支持)
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') jump();
+            if (e.key === 'j' || e.key === 'x') attack();
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+        });
+
+        // 触控支持
+        document.getElementById('leftBtn').addEventListener('touchstart', () => keys.left = true);
+        document.getElementById('leftBtn').addEventListener('touchend', () => keys.left = false);
+        document.getElementById('rightBtn').addEventListener('touchstart', () => keys.right = true);
+        document.getElementById('rightBtn').addEventListener('touchend', () => keys.right = false);
+        document.getElementById('jumpBtn').addEventListener('touchstart', jump);
+        document.getElementById('attackBtn').addEventListener('touchstart', attack);
+
+        // 动作函数
+        function jump() {
+            if (player.isGrounded) {
+                player.vy = player.jumpForce;
+                player.isGrounded = false;
+            }
         }
-        updateUI();
-    }
 
-    function explore() {
-        let found = Math.floor(Math.random() * 5) + 1;
-        game.spiritStones += found;
-        log(`你在山间游历，偶然拾得下品灵石 ${found} 枚。`);
-        updateUI();
-    }
-
-    function breakthrough() {
-        if (game.qi < game.maxQi) {
-            log(`❌ 修为不足，强行突破恐有走火入魔之险！`);
-            return;
-        }
-        if (game.realmIndex >= game.realms.length - 1) {
-            log(`🏆 你已立于修仙界之巅，天地再无路可去。`);
-            return;
+        function attack() {
+            if (!player.isAttacking) {
+                player.isAttacking = true;
+                player.attackTimer = 15; // 攻击持续帧数
+            }
         }
 
-        // 突破概率
-        let success = Math.random() > 0.2; // 80%概率
-        if (success) {
-            game.realmIndex++;
-            game.qi = 0;
-            game.maxQi = Math.floor(game.maxQi * 2.5);
-            log(`✨ 雷劫轰鸣，你成功突破至【${game.realms[game.realmIndex]}】！`);
-        } else {
-            game.qi = Math.floor(game.qi * 0.5);
-            log(`💥 渡劫失败！气血翻涌，修为倒退了一半！`);
+        // 更新逻辑
+        function update() {
+            // 左右移动
+            if (keys.left) {
+                player.vx = -player.speed;
+                player.facing = -1;
+            } else if (keys.right) {
+                player.vx = player.speed;
+                player.facing = 1;
+            } else {
+                player.vx = 0;
+            }
+
+            player.x += player.vx;
+
+            // 边界限制
+            if (player.x < 0) player.x = 0;
+            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
+
+            // 重力与跳跃
+            player.vy += player.gravity;
+            player.y += player.vy;
+
+            // 地面碰撞检测
+            if (player.y + player.height >= groundY) {
+                player.y = groundY - player.height;
+                player.vy = 0;
+                player.isGrounded = true;
+            }
+
+            // 攻击冷却
+            if (player.isAttacking) {
+                player.attackTimer--;
+                if (player.attackTimer <= 0) {
+                    player.isAttacking = false;
+                }
+            }
         }
-        updateUI();
-    }
 
-    // 初始化
-    updateUI();
-</script>
+        // 渲染画卷
+        function draw() {
+            // 清屏
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+            // 绘制远山/背景仙气
+            ctx.fillStyle = '#222244';
+            ctx.fillRect(0, 350, canvas.width, 150);
+
+            // 绘制地面（仙侠风格：青砖/草地）
+            ctx.fillStyle = '#2e4057';
+            ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+            ctx.fillStyle = '#0f4c81';
+            ctx.fillRect(0, groundY, canvas.width, 4);
+
+            // 绘制玩家 (像素小人：简易道士)
+            ctx.save();
+            ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
+            if (player.facing === -1) {
+                ctx.scale(-1, 1);
+            }
+
+            // 身体 (道袍)
+            ctx.fillStyle = '#e5e5e5';
+            ctx.fillRect(-8, -4, 16, 20);
+            ctx.fillStyle = '#3f51b5'; // 衣边
+            ctx.fillRect(-8, 10, 16, 6);
+
+            // 头部
+            ctx.fillStyle = '#ffccaa';
+            ctx.fillRect(-6, -16, 12, 12);
+            // 发髻
+            ctx.fillStyle = '#222';
+            ctx.fillRect(-3, -21, 6, 6);
+
+            // 攻击特效：御剑术
+            if (player.isAttacking) {
+                ctx.fillStyle = '#00ffff';
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = '#00ffff';
+                // 飞剑
+                ctx.fillRect(10, -5, 20, 4);
+                ctx.shadowBlur = 0; // 重置阴影
+            }
+
+            ctx.restore();
+
+            // 绘制UI提示
+            ctx.fillStyle = '#888';
+            ctx.font = '12px monospace';
+            ctx.fillText("【境界：练气一层】", 15, 30);
+        }
+
+        // 游戏主循环
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // 启动轮回
+        loop();
+    </script>
 </body>
 </html>
