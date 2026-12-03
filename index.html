@@ -7,27 +7,24 @@
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body, html { width: 100%; height: 100%; overflow: hidden; background: #111; }
-        .piano { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+        #piano { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
         .row { display: flex; flex: 1; width: 100%; border-bottom: 2px solid #222; }
-        .key { flex: 1; border-right: 1px solid #333; background: #fff; transition: background 0.1s; cursor: pointer; }
-        .key:active, .key.active { background: #00bcd4; }
+        .key { flex: 1; border-right: 1px solid #333; background: #f0f0f0; transition: background 0.1s; display: flex; justify-content: center; align-items: flex-end; padding-bottom: 20px; font-size: 14px; color: #666; user-select: none; }
+        .key:active, .key.active { background: #00bcd4; color: #fff; }
     </style>
 </head>
 <body>
-    <div class="piano">
-        <div class="row">
-            <div class="key" data-note="261.63"></div><div class="key" data-note="293.66"></div><div class="key" data-note="329.63"></div><div class="key" data-note="349.23"></div><div class="key" data-note="392.00"></div><div class="key" data-note="440.00"></div><div class="key" data-note="493.88"></div>
-        </div>
-        <div class="row">
-            <div class="key" data-note="523.25"></div><div class="key" data-note="587.33"></div><div class="key" data-note="659.25"></div><div class="key" data-note="698.46"></div><div class="key" data-note="783.99"></div><div class="key" data-note="880.00"></div><div class="key" data-note="987.77"></div>
-        </div>
-        <div class="row">
-            <div class="key" data-note="1046.50"></div><div class="key" data-note="1174.66"></div><div class="key" data-note="1318.51"></div><div class="key" data-note="1396.91"></div><div class="key" data-note="1567.98"></div><div class="key" data-note="1760.00"></div><div class="key" data-note="1975.53"></div>
-        </div>
-    </div>
+    <div id="piano"></div>
     <script>
+        const notes = [
+            ['C4','D4','E4','F4','G4','A4','B4'],
+            ['C5','D5','E5','F5','G5','A5','B5'],
+            ['C6','D6','E6','F6','G6','A6','B6']
+        ];
+        const piano = document.getElementById('piano');
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        function playSound(freq) {
+
+        function playTone(freq) {
             if (audioCtx.state === 'suspended') audioCtx.resume();
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
@@ -40,18 +37,35 @@
             osc.start();
             osc.stop(audioCtx.currentTime + 1);
         }
-        document.querySelectorAll('.key').forEach(key => {
-            const freq = parseFloat(key.dataset.note);
-            ['touchstart', 'mousedown'].forEach(evt => {
-                key.addEventListener(evt, (e) => {
+
+        function getFreq(note) {
+            const notesMap = {C:0, D:2, E:4, F:5, G:7, A:9, B:11};
+            const octave = parseInt(note.slice(-1));
+            const semitone = notesMap[note[0]] + (octave - 4) * 12 - 12;
+            return 440 * Math.pow(2, semitone / 12);
+        }
+
+        notes.forEach(rowNotes => {
+            const row = document.createElement('div');
+            row.className = 'row';
+            rowNotes.forEach(note => {
+                const key = document.createElement('div');
+                key.className = 'key';
+                key.textContent = note;
+                const freq = getFreq(note);
+                
+                const trigger = (e) => {
                     e.preventDefault();
-                    playSound(freq);
+                    playTone(freq);
                     key.classList.add('active');
-                });
+                    setTimeout(() => key.classList.remove('active'), 150);
+                };
+
+                key.addEventListener('touchstart', trigger, {passive: false});
+                key.addEventListener('mousedown', trigger);
+                row.appendChild(key);
             });
-            ['touchend', 'mouseup', 'mouseleave'].forEach(evt => {
-                key.addEventListener(evt, () => key.classList.remove('active'));
-            });
+            piano.appendChild(row);
         });
     </script>
 </body>
