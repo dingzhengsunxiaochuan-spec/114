@@ -3,27 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>像素修仙传</title>
+    <title>像素修仙传 - 妖兽森林</title>
     <style>
         body {
             margin: 0;
             padding: 0;
-            background: #111;
+            background: #0a0a16;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
             overflow: hidden;
             touch-action: none;
+            font-family: monospace;
         }
         canvas {
-            border: 2px solid #333;
-            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+            border: 2px solid #224;
+            box-shadow: 0 0 30px rgba(0, 255, 128, 0.2);
             image-rendering: pixelated;
             image-rendering: crisp-edges;
-            background: linear-gradient(to bottom, #1a1a2e, #16213e);
+            background: linear-gradient(to bottom, #0d1b2a, #1b263b);
         }
-        /* 虚拟按键样式 */
         .controls {
             position: absolute;
             bottom: 20px;
@@ -37,24 +37,26 @@
         }
         .btn-group {
             display: flex;
-            gap: 10px;
+            gap: 12px;
         }
         .game-btn {
-            width: 60px;
-            height: 60px;
-            background: rgba(255, 255, 255, 0.1);
-            border: 2px solid rgba(255, 255, 255, 0.3);
+            width: 65px;
+            height: 65px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(255, 255, 255, 0.2);
             border-radius: 50%;
-            color: white;
-            font-size: 18px;
+            color: #fff;
+            font-size: 20px;
             display: flex;
             justify-content: center;
             align-items: center;
             backdrop-filter: blur(5px);
             cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
         }
         .game-btn:active {
-            background: rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.25);
+            transform: scale(0.95);
         }
     </style>
 </head>
@@ -64,7 +66,7 @@
         <canvas id="gameCanvas" width="360" height="640"></canvas>
     </div>
 
-    <!-- 手机端虚拟按键 -->
+    <!-- 虚拟按键 -->
     <div class="controls">
         <div class="btn-group">
             <div class="game-btn" id="leftBtn">◀</div>
@@ -80,54 +82,101 @@
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
 
-        // 游戏状态
+        // 音效系统 (使用 Web Audio API 模拟合成音效，无需外部音频文件)
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+        }
+
+        function playSound(type) {
+            if (!audioCtx) return;
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            let now = audioCtx.currentTime;
+
+            if (type === 'attack') {
+                // 剑鸣音效
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(200, now + 0.15);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'monster') {
+                // 怪物低吼
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(80, now + 0.3);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'levelup') {
+                // 突破音效
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.setValueAtTime(450, now + 0.1);
+                osc.frequency.setValueAtTime(600, now + 0.2);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            }
+        }
+
+        // 游戏核心状态
         let player = {
-            x: 50,
-            y: 450,
-            width: 24,
-            height: 36,
-            speed: 3,
-            vx: 0,
-            vy: 0,
-            jumpForce: -10,
-            gravity: 0.5,
-            isGrounded: false,
-            facing: 1, // 1: 右, -1: 左
-            isAttacking: false,
-            attackTimer: 0
+            x: 50, y: 460, width: 28, height: 42,
+            speed: 3.5, vx: 0, vy: 0,
+            jumpForce: -10, gravity: 0.5, isGrounded: false,
+            facing: 1, isAttacking: false, attackTimer: 0,
+            hp: 100, maxHp: 100,
+            exp: 0, maxExp: 100, level: 1, realm: "练气一层"
         };
 
-        // 地面
-        const groundY = 500;
+        let monsters = [];
+        let particles = []; // 经验/灵气粒子
+        let groundY = 510;
+        let monsterSpawnTimer = 0;
 
-        // 输入状态
-        const keys = {
-            left: false,
-            right: false
-        };
+        // 背景森林层次
+        let trees = [];
+        for(let i=0; i<8; i++) {
+            trees.push({
+                x: i * 60 + Math.random() * 20,
+                height: 150 + Math.random() * 100,
+                width: 30 + Math.random() * 20
+            });
+        }
 
-        // 事件监听 (键盘支持)
+        const keys = { left: false, right: false };
+
+        // 监听
         window.addEventListener('keydown', (e) => {
+            initAudio();
             if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
             if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
             if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') jump();
             if (e.key === 'j' || e.key === 'x') attack();
         });
-
         window.addEventListener('keyup', (e) => {
             if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
             if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
         });
 
-        // 触控支持
-        document.getElementById('leftBtn').addEventListener('touchstart', () => keys.left = true);
+        document.getElementById('leftBtn').addEventListener('touchstart', () => { initAudio(); keys.left = true; });
         document.getElementById('leftBtn').addEventListener('touchend', () => keys.left = false);
-        document.getElementById('rightBtn').addEventListener('touchstart', () => keys.right = true);
+        document.getElementById('rightBtn').addEventListener('touchstart', () => { initAudio(); keys.right = true; });
         document.getElementById('rightBtn').addEventListener('touchend', () => keys.right = false);
-        document.getElementById('jumpBtn').addEventListener('touchstart', jump);
-        document.getElementById('attackBtn').addEventListener('touchstart', attack);
+        document.getElementById('jumpBtn').addEventListener('touchstart', () => { initAudio(); jump(); });
+        document.getElementById('attackBtn').addEventListener('touchstart', () => { initAudio(); attack(); });
 
-        // 动作函数
         function jump() {
             if (player.isGrounded) {
                 player.vy = player.jumpForce;
@@ -138,110 +187,228 @@
         function attack() {
             if (!player.isAttacking) {
                 player.isAttacking = true;
-                player.attackTimer = 15; // 攻击持续帧数
+                player.attackTimer = 12;
+                playSound('attack');
+
+                // 攻击判定
+                monsters.forEach((m, index) => {
+                    let dist = Math.abs((player.x + player.width/2) - (m.x + m.width/2));
+                    if (dist < 50 && Math.abs(player.y - m.y) < 30) {
+                        m.hp -= 40 + player.level * 10;
+                        m.hitEffect = 5;
+                        if (m.hp <= 0) {
+                            // 掉落经验粒子
+                            for(let i=0; i<5; i++) {
+                                particles.push({
+                                    x: m.x + m.width/2,
+                                    y: m.y,
+                                    vx: (Math.random() - 0.5) * 4,
+                                    vy: -Math.random() * 5 - 2
+                                });
+                            }
+                            monsters.splice(index, 1);
+                        }
+                    }
+                });
             }
         }
 
-        // 更新逻辑
-        function update() {
-            // 左右移动
-            if (keys.left) {
-                player.vx = -player.speed;
-                player.facing = -1;
-            } else if (keys.right) {
-                player.vx = player.speed;
-                player.facing = 1;
-            } else {
-                player.vx = 0;
+        function spawnMonster() {
+            if (monsters.length < 3 && Math.random() < 0.02) {
+                playSound('monster');
+                monsters.push({
+                    x: canvas.width + 20,
+                    y: groundY - 32,
+                    width: 32,
+                    height: 32,
+                    hp: 60,
+                    maxHp: 60,
+                    speed: 1 + Math.random() * 0.8,
+                    hitEffect: 0
+                });
             }
+        }
+
+        function update() {
+            // 移动
+            if (keys.left) { player.vx = -player.speed; player.facing = -1; }
+            else if (keys.right) { player.vx = player.speed; player.facing = 1; }
+            else { player.vx = 0; }
 
             player.x += player.vx;
-
-            // 边界限制
             if (player.x < 0) player.x = 0;
             if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
 
-            // 重力与跳跃
+            // 重力
             player.vy += player.gravity;
             player.y += player.vy;
-
-            // 地面碰撞检测
             if (player.y + player.height >= groundY) {
                 player.y = groundY - player.height;
                 player.vy = 0;
                 player.isGrounded = true;
             }
 
-            // 攻击冷却
             if (player.isAttacking) {
                 player.attackTimer--;
-                if (player.attackTimer <= 0) {
-                    player.isAttacking = false;
-                }
+                if (player.attackTimer <= 0) player.isAttacking = false;
             }
+
+            // 生成与更新怪物
+            spawnMonster();
+            monsters.forEach(m => {
+                m.x -= m.speed;
+                if (m.hitEffect > 0) m.hitEffect--;
+
+                // 怪物触碰玩家扣血
+                let dist = Math.abs((player.x + player.width/2) - (m.x + m.width/2));
+                if (dist < 20 && Math.abs(player.y - m.y) < 20) {
+                    player.hp -= 0.5; // 持续伤害
+                    if (player.hp < 0) player.hp = 0;
+                }
+            });
+            // 移除跑出屏幕的怪
+            monsters = monsters.filter(m => m.x + m.width > 0);
+
+            // 更新粒子 (经验吸收)
+            particles.forEach((p, idx) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.2; // 重力
+
+                // 靠近玩家自动吸取
+                let dx = (player.x + player.width/2) - p.x;
+                let dy = (player.y + player.height/2) - p.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < 60) {
+                    p.x += dx * 0.2;
+                    p.y += dy * 0.2;
+                    if (dist < 15) {
+                        particles.splice(idx, 1);
+                        player.exp += 25;
+                        // 经验升级检查
+                        if (player.exp >= player.maxExp) {
+                            player.exp = 0;
+                            player.maxExp = Math.floor(player.maxExp * 1.5);
+                            player.level++;
+                            player.maxHp += 20;
+                            player.hp = player.maxHp;
+                            playSound('levelup');
+                            if (player.level === 2) player.realm = "练气中期";
+                            if (player.level === 3) player.realm = "练气后期";
+                            if (player.level === 4) player.realm = "筑基期";
+                        }
+                    }
+                }
+            });
         }
 
-        // 渲染画卷
         function draw() {
-            // 清屏
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // 绘制远山/背景仙气
-            ctx.fillStyle = '#222244';
-            ctx.fillRect(0, 350, canvas.width, 150);
+            // 远景：森林背景树木
+            ctx.fillStyle = '#112233';
+            trees.forEach(t => {
+                ctx.fillRect(t.x, groundY - t.height, t.width, t.height);
+                // 树冠
+                ctx.beginPath();
+                ctx.arc(t.x + t.width/2, groundY - t.height, t.width * 0.8, 0, Math.PI * 2);
+                ctx.fillStyle = '#16323c';
+                ctx.fill();
+            });
 
-            // 绘制地面（仙侠风格：青砖/草地）
-            ctx.fillStyle = '#2e4057';
+            // 地面：青苔与岩石
+            ctx.fillStyle = '#0f2027';
             ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
-            ctx.fillStyle = '#0f4c81';
-            ctx.fillRect(0, groundY, canvas.width, 4);
+            ctx.fillStyle = '#203a43';
+            ctx.fillRect(0, groundY, canvas.width, 6);
+            ctx.fillStyle = '#2c5364';
+            // 地面像素点缀
+            for(let i=0; i<canvas.width; i+=20) {
+                ctx.fillRect(i, groundY + 6, 8, 4);
+            }
 
-            // 绘制玩家 (像素小人：简易道士)
+            // 绘制经验粒子
+            ctx.fillStyle = '#00ffcc';
+            particles.forEach(p => {
+                ctx.fillRect(p.x, p.y, 4, 4);
+            });
+
+            // 绘制怪物 (妖兽：幽暗野兽)
+            monsters.forEach(m => {
+                ctx.save();
+                ctx.fillStyle = m.hitEffect > 0 ? '#ffffff' : '#8b0000';
+                // 身体
+                ctx.fillRect(m.x, m.y + 10, m.width, m.height - 10);
+                // 眼睛
+                ctx.fillStyle = '#ffff00';
+                ctx.fillRect(m.x + 4, m.y + 14, 4, 4);
+                ctx.fillRect(m.x + 20, m.y + 14, 4, 4);
+
+                // 怪物血条
+                ctx.fillStyle = '#440000';
+                ctx.fillRect(m.x, m.y - 8, m.width, 4);
+                ctx.fillStyle = '#ff0055';
+                ctx.fillRect(m.x, m.y - 8, m.width * (m.hp / m.maxHp), 4);
+                ctx.restore();
+            });
+
+            // 绘制玩家
             ctx.save();
             ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
-            if (player.facing === -1) {
-                ctx.scale(-1, 1);
-            }
+            if (player.facing === -1) ctx.scale(-1, 1);
 
-            // 身体 (道袍)
-            ctx.fillStyle = '#e5e5e5';
-            ctx.fillRect(-8, -4, 16, 20);
-            ctx.fillStyle = '#3f51b5'; // 衣边
-            ctx.fillRect(-8, 10, 16, 6);
+            // 道袍
+            ctx.fillStyle = '#f0f0f0';
+            ctx.fillRect(-10, -6, 20, 26);
+            ctx.fillStyle = '#4a90e2'; // 衣领/法带
+            ctx.fillRect(-10, 8, 20, 12);
 
             // 头部
-            ctx.fillStyle = '#ffccaa';
-            ctx.fillRect(-6, -16, 12, 12);
-            // 发髻
+            ctx.fillStyle = '#ffd1b3';
+            ctx.fillRect(-7, -18, 14, 14);
+            // 发髻与道冠
             ctx.fillStyle = '#222';
-            ctx.fillRect(-3, -21, 6, 6);
+            ctx.fillRect(-4, -24, 8, 8);
+            ctx.fillStyle = '#gold';
+            ctx.fillRect(-2, -26, 4, 2);
 
-            // 攻击特效：御剑术
+            // 剑气特效
             if (player.isAttacking) {
                 ctx.fillStyle = '#00ffff';
-                ctx.shadowBlur = 10;
+                ctx.shadowBlur = 15;
                 ctx.shadowColor = '#00ffff';
-                // 飞剑
-                ctx.fillRect(10, -5, 20, 4);
-                ctx.shadowBlur = 0; // 重置阴影
+                ctx.fillRect(12, -8, 28, 6);
+                ctx.shadowBlur = 0;
             }
-
             ctx.restore();
 
-            // 绘制UI提示
-            ctx.fillStyle = '#888';
+            // 玩家头顶血条
+            ctx.fillStyle = '#222';
+            ctx.fillRect(player.x - 4, player.y - 12, player.width + 8, 5);
+            ctx.fillStyle = '#00ff88';
+            ctx.fillRect(player.x - 3, player.y - 11, (player.width + 6) * (player.hp / player.maxHp), 3);
+
+            // UI 面板 (境界、血量、经验条)
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+            ctx.fillRect(10, 10, 340, 50);
+            
+            ctx.fillStyle = '#fff';
             ctx.font = '12px monospace';
-            ctx.fillText("【境界：练气一层】", 15, 30);
+            ctx.fillText(`【境界】: ${player.realm} (Lv.${player.level})`, 20, 30);
+            
+            // 经验条背景与进度
+            ctx.fillStyle = '#333';
+            ctx.fillRect(20, 38, 300, 6);
+            ctx.fillStyle = '#00ccff';
+            ctx.fillRect(20, 38, 300 * (player.exp / player.maxExp), 6);
         }
 
-        // 游戏主循环
         function loop() {
             update();
             draw();
             requestAnimationFrame(loop);
         }
 
-        // 启动轮回
         loop();
     </script>
 </body>
