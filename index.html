@@ -1289,6 +1289,1805 @@
     if (tail !== 'none') el.classList.add('tail-' + tail);
     else el.classList.add('tail-none');
 
+    // ★★★ 修复：背景色单独设置，不整体透明度；边框和文字不受透明度影响 ★★★
+    // 设置背景色（带透明度只影响背景）
+    var hex = bgColor.replace('#', '');
+    var r = parseInt(hex.substr(0,2), 16);
+    var g = parseInt(hex.substr(2,2), 16);
+    var b = parseInt(hex.substr(4,2), 16);
+    el.style.background = 'rgba(' + r + ',' + g + ',' + b + ',' + (opacity / 100) + ')';
+
+    el.style.padding = padding + 'px ' + (padding + 4) + 'px';
+    if (style !== 'ellipse' && style !== 'circle' && style !== 'thought') {
+      el.style.borderRadius = radius + 'px';
+    } else {
+      el.style.borderRadius = '50%';
+    }
+    el.style.borderWidth = borderWidth + 'px';
+    el.style.borderStyle = borderWidth > 0 ? 'solid' : 'none';
+    el.style.borderColor = borderColor;
+    // ★ 注意：不设置 el.style.opacity，保证边框和文字完全不受影响
+    el.style.fontFamily = font;
+
+    if (width > 0) el.style.width = width + 'px';
+    if (height > 0) el.style.height = height + 'px';
+
+    // ★ 尾巴颜色/粗细/倾斜 (尾巴颜色用原始颜色，也可以带透明度——但边框不变，尾巴是背景的一部分)
+    // 为了尾巴和背景一致（包括透明度），尾巴颜色也要用 rgba
+    el.style.setProperty('--tail-color', 'rgba(' + r + ',' + g + ',' + b + ',' + (opacity / 100) + ')');
+    el.style.setProperty('--tail-size', tailSize + 'px');
+    el.style.setProperty('--tail-skew', tailSkew + 'deg');
+
+    var textColor = el.dataset.color;
+    if (!textColor) {
+      var brightness = (r*299 + g*587 + b*114) / 1000;
+      textColor = brightness > 128 ? '#1a1d21' : '#ffffff';
+      el.style.color = textColor;
+    } else {
+      el.style.color = textColor;
+    }
+  }
+
+  function applyTextStyle(el) {
+    var color = el.dataset.color || '#1a1d21';
+    var opacity = parseInt(el.dataset.opacity || '100', 10);
+    var font = el.dataset.font || currentFont;
+    el.style.color = color;
+    // 文字块整体透明度保持（文字块没有边框，透明度应用在整体没问题）
+    el.style.opacity = (opacity / 100).toString();
+    el.style.fontFamily = font;
+  }
+
+  // ==================== 添加元素 ====================
+  function addTextBlock(x, y, text, color, fontSize) {
+    text = text || '双击编辑文字';
+    color = color || currentColor;
+    fontSize = fontSize || currentFontSize;
+    var el = document.createElement('div');
+    el.className = 'draggable-item text-block';
+    el.dataset.id = genId();
+    el.dataset.type = 'text';
+    el.dataset.color = color;
+    el.dataset.fontSize = fontSize;
+    el.dataset.opacity = '100';
+    el.dataset.font = currentFont;
+    el.dataset.text = text;
+    el.style.left = (x || 30) + 'px';
+    el.style.top = (y || 30) + 'px';
+    el.style.fontSize = fontSize + 'px';
+
+    var content = document.createElement('div');
+    content.className = 'content';
+    content.textContent = text;
+    content.style.pointerEvents = 'none';
+    el.appendChild(content);
+
+    var delBtn = document.createElement('div');
+    delBtn.className = 'delete-btn';
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      el.remove();
+      if (selectedItem === el) { selectedItem = null; updateToolbarState(); updateSpecArea(); }
+    });
+    el.appendChild(delBtn);
+
+    var resizeHandle = document.createElement('div');
+    resizeHandle.className = 'resize-handle';
+    setupResize(el, resizeHandle);
+    el.appendChild(resizeHandle);
+
+    makeDraggable(el);
+    el.addEventListener('pointerdown', function(e) {
+      if (e.target.closest('.delete-btn') || e.target.closest('.resize-handle') || e.target.closest('.editing')) return;
+      selectItem(el);
+    });
+
+    overlayLayer.appendChild(el);
+    applyTextStyle(el);
+    selectItem(el);
+    return el;
+  }
+
+  function addBubbleBlock(x, y, text, color, fontSize, style) {
+    text = text || '对话内容';
+    fontSize = fontSize || currentFontSize;
+    style = style || 'rounded';
+    var el = document.createElement('div');
+    el.className = 'draggable-item bubble-block';
+    el.dataset.id = genId();
+    el.dataset.type = 'bubble';
+    el.dataset.color = '';
+    el.dataset.bgColor = currentBgColor;
+    el.dataset.borderColor = currentBorderColor;
+    el.dataset.borderWidth = '0';
+    el.dataset.radius = currentRadius;
+    el.dataset.opacity = '100';
+    el.dataset.padding = currentPadding;
+    el.dataset.fontSize = fontSize;
+    el.dataset.style = style;
+    el.dataset.tail = 'none';
+    el.dataset.tailSize = '14';
+    el.dataset.tailSkew = '0';
+    el.dataset.font = currentFont;
+    el.dataset.text = text;
+    el.dataset.width = '0';
+    el.dataset.height = '0';
+    el.style.left = (x || 50) + 'px';
+    el.style.top = (y || 50) + 'px';
+    el.style.fontSize = fontSize + 'px';
+
+    var content = document.createElement('div');
+    content.className = 'content';
+    content.textContent = text;
+    content.style.pointerEvents = 'none';
+    el.appendChild(content);
+
+    var delBtn = document.createElement('div');
+    delBtn.className = 'delete-btn';
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      el.remove();
+      if (selectedItem === el) { selectedItem = null; updateToolbarState(); updateSpecArea(); }
+    });
+    el.appendChild(delBtn);
+
+    var resizeHandle = document.createElement('div');
+    resizeHandle.className = 'resize-handle';
+    setupResize(el, resizeHandle);
+    el.appendChild(resizeHandle);
+
+    makeDraggable(el);
+    el.addEventListener('pointerdown', function(e) {
+      if (e.target.closest('.delete-btn') || e.target.closest('.resize-handle') || e.target.closest('.editing')) return;
+      selectItem(el);
+    });
+
+    overlayLayer.appendChild(el);
+    applyBubbleStyle(el);
+    selectItem(el);
+
+    requestAnimationFrame(function() {
+      var w = el.offsetWidth;
+      var h = el.offsetHeight;
+      el.dataset.width = w;
+      el.dataset.height = h;
+      if (selectedItem === el) {
+        widthSlider.value = w;
+        widthVal.textContent = w;
+        heightSlider.value = h;
+        heightVal.textContent = h;
+      }
+    });
+    return el;
+  }
+
+  // ==================== 文件导入 ====================
+  fileInput.addEventListener('change', function(e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!file.type.match(/^image\//)) { showToast('请选择图片文件'); return; }
+    showLoading(true);
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      var tempImg = new Image();
+      tempImg.onload = function() {
+        bgImage.src = tempImg.src;
+        requestAnimationFrame(function() {
+          placeholder.style.display = 'none';
+          canvasWrap.style.display = 'inline-block';
+          overlayLayer.innerHTML = '';
+          selectedItem = null;
+          setTimeout(function() {
+            showLoading(false);
+            updateToolbarState();
+            updateSpecArea();
+            showToast('✅ 图片已导入');
+          }, 50);
+        });
+      };
+      tempImg.onerror = function() { showLoading(false); showToast('图片加载失败'); };
+      tempImg.src = ev.target.result;
+    };
+    reader.onerror = function() { showLoading(false); showToast('读取失败'); };
+    reader.readAsDataURL(file);
+    setTimeout(function() { fileInput.value = ''; }, 500);
+  });
+
+  importLabel.addEventListener('click', function(e) {
+    if (e.target === fileInput) return;
+    try { fileInput.click(); } catch(_) {}
+  });
+
+  // ==================== 添加按钮 ====================
+  addTextBtn.addEventListener('click', function() {
+    if (canvasWrap.style.display === 'none') { showToast('请先导入图片'); return; }
+    addTextBlock(40, 40, '双击编辑文字', currentColor, currentFontSize);
+    showToast('已添加文字');
+  });
+
+  addBubbleBtn.addEventListener('click', function() {
+    if (canvasWrap.style.display === 'none') { showToast('请先导入图片'); return; }
+    addBubbleBlock(60, 60, '对话内容', currentColor, currentFontSize, 'rounded');
+    showToast('已添加对话框');
+  });
+
+  deleteSelectedBtn.addEventListener('click', function() {
+    if (selectedItem) {
+      selectedItem.remove();
+      selectedItem = null;
+      updateToolbarState();
+      updateSpecArea();
+      showToast('已删除');
+    }
+  });
+
+  resetBtn.addEventListener('click', function() {
+    if (!overlayLayer.children.length) { showToast('没有可清空的内容'); return; }
+    if (confirm('确定清空所有内容吗？')) {
+      overlayLayer.innerHTML = '';
+      selectedItem = null;
+      updateToolbarState();
+      updateSpecArea();
+      showToast('已清空');
+    }
+  });
+
+  // ==================== 字体 ====================
+  function buildFontList() {
+    fontList.innerHTML = '';
+    FONTS.forEach(function(f) {
+      var div = document.createElement('div');
+      div.className = 'font-option';
+      if (f.value === currentFont) div.classList.add('active');
+      div.dataset.font = f.value;
+      div.innerHTML = '<span style="font-family:' + f.value + '">' + f.name + '</span><span class="check">✓</span>';
+      div.addEventListener('click', function() {
+        currentFont = f.value;
+        fontList.querySelectorAll('.font-option').forEach(function(opt) {
+          opt.classList.toggle('active', opt.dataset.font === f.value);
+        });
+        if (selectedItem) {
+          selectedItem.dataset.font = f.value;
+          if (selectedItem.dataset.type === 'text') applyTextStyle(selectedItem);
+          else if (selectedItem.dataset.type === 'bubble') applyBubbleStyle(selectedItem);
+        }
+        showToast('字体：' + f.name);
+      });
+      fontList.appendChild(div);
+    });
+  }
+
+  fontBtn.addEventListener('click', function() {
+    buildFontList();
+    fontPickerOverlay.classList.add('show');
+  });
+
+  fontPickerClose.addEventListener('click', function() {
+    fontPickerOverlay.classList.remove('show');
+  });
+
+  fontPickerOverlay.addEventListener('click', function(e) {
+    if (e.target === fontPickerOverlay) {
+      fontPickerOverlay.classList.remove('show');
+    }
+  });
+
+  // ==================== 样式 ====================
+  styleScroll.addEventListener('click', function(e) {
+    var chip = e.target.closest('.style-chip');
+    if (!chip || !selectedItem || selectedItem.dataset.type !== 'bubble') return;
+    var style = chip.dataset.style;
+    selectedItem.dataset.style = style;
+    styleScroll.querySelectorAll('.style-chip').forEach(function(c) {
+      c.classList.toggle('active', c.dataset.style === style);
+    });
+    applyBubbleStyle(selectedItem);
+    showToast('样式：' + chip.textContent.trim());
+  });
+
+  tailScroll.addEventListener('click', function(e) {
+    var chip = e.target.closest('.style-chip');
+    if (!chip || !selectedItem || selectedItem.dataset.type !== 'bubble') return;
+    var tail = chip.dataset.tail;
+    selectedItem.dataset.tail = tail;
+    tailScroll.querySelectorAll('.style-chip').forEach(function(c) {
+      c.classList.toggle('active', c.dataset.tail === tail);
+    });
+    applyBubbleStyle(selectedItem);
+    // 显示/隐藏尾巴滑块
+    tailSizeRow.style.display = tail !== 'none' ? 'flex' : 'none';
+    tailSkewRow.style.display = tail !== 'none' ? 'flex' : 'none';
+    showToast('尾巴：' + chip.textContent.trim());
+  });
+
+  // ==================== 颜色 ====================
+  textColorRow.addEventListener('click', function(e) {
+    var dot = e.target.closest('.color-dot');
+    if (!dot) return;
+    if (dot.dataset.custom) {
+      pendingCustomType = 'text';
+      colorPicker.click();
+      return;
+    }
+    var color = dot.dataset.color;
+    currentColor = color;
+    updateColorDots(textColorRow, color, 'color');
+    if (selectedItem) {
+      if (selectedItem.dataset.type === 'text') {
+        selectedItem.dataset.color = color;
+        applyTextStyle(selectedItem);
+      } else if (selectedItem.dataset.type === 'bubble') {
+        selectedItem.dataset.color = color;
+        selectedItem.style.color = color;
+      }
+    }
+  });
+
+  bgColorRow.addEventListener('click', function(e) {
+    var dot = e.target.closest('.color-dot');
+    if (!dot) return;
+    if (dot.dataset.custom) {
+      pendingCustomType = 'bg';
+      colorPicker.click();
+      return;
+    }
+    var color = dot.dataset.bgColor;
+    currentBgColor = color;
+    updateColorDots(bgColorRow, color, 'bg-color');
+    if (selectedItem && selectedItem.dataset.type === 'bubble') {
+      selectedItem.dataset.bgColor = color;
+      selectedItem.dataset.color = '';
+      applyBubbleStyle(selectedItem);
+    }
+  });
+
+  borderColorRow.addEventListener('click', function(e) {
+    var dot = e.target.closest('.color-dot');
+    if (!dot) return;
+    if (dot.dataset.custom) {
+      pendingCustomType = 'border';
+      colorPicker.click();
+      return;
+    }
+    var color = dot.dataset.borderColor;
+    currentBorderColor = color;
+    updateColorDots(borderColorRow, color, 'border-color');
+    if (selectedItem && selectedItem.dataset.type === 'bubble') {
+      selectedItem.dataset.borderColor = color;
+      applyBubbleStyle(selectedItem);
+    }
+  });
+
+  colorPicker.addEventListener('input', function() {
+    var color = colorPicker.value;
+    if (pendingCustomType === 'text') {
+      currentColor = color;
+      if (selectedItem) {
+        if (selectedItem.dataset.type === 'text') {
+          selectedItem.dataset.color = color;
+          applyTextStyle(selectedItem);
+        } else if (selectedItem.dataset.type === 'bubble') {
+          selectedItem.dataset.color = color;
+          selectedItem.style.color = color;
+        }
+      }
+    } else if (pendingCustomType === 'bg') {
+      currentBgColor = color;
+      if (selectedItem && selectedItem.dataset.type === 'bubble') {
+        selectedItem.dataset.bgColor = color;
+        selectedItem.dataset.color = '';
+        applyBubbleStyle(selectedItem);
+      }
+    } else if (pendingCustomType === 'border') {
+      currentBorderColor = color;
+      if (selectedItem && selectedItem.dataset.type === 'bubble') {
+        selectedItem.dataset.borderColor = color;
+        applyBubbleStyle(selectedItem);
+      }
+    }
+    pendingCustomType = null;
+  });
+
+  // ==================== 滑块 ====================
+  fontSizeSlider.addEventListener('input', function() {
+    var size = parseInt(fontSizeSlider.value, 10);
+    currentFontSize = size;
+    fontSizeVal.textContent = size;
+    if (selectedItem && (selectedItem.dataset.type === 'text' || selectedItem.dataset.type === 'bubble')) {
+      selectedItem.dataset.fontSize = size;
+      selectedItem.style.fontSize = size + 'px';
+    }
+  });
+
+  widthSlider.addEventListener('input', function() {
+    var v = parseInt(widthSlider.value, 10);
+    currentWidth = v;
+    widthVal.textContent = v;
+    if (selectedItem && selectedItem.dataset.type === 'bubble') {
+      selectedItem.dataset.width = v;
+      selectedItem.style.width = v + 'px';
+    }
+  });
+
+  heightSlider.addEventListener('input', function() {
+    var v = parseInt(heightSlider.value, 10);
+    currentHeight = v;
+    heightVal.textContent = v;
+    if (selectedItem && selectedItem.dataset.type === 'bubble') {
+      selectedItem.dataset.height = v;
+      selectedItem.style.height = v + 'px';
+    }
+  });
+
+  paddingSlider.addEventListener('input', function() {
+    var v = parseInt(paddingSlider.value, 10);
+    currentPadding = v;
+    paddingVal.textContent = v;
+    if (selectedItem && selectedItem.dataset.type === 'bubble') {
+      selectedItem.dataset.padding = v;
+      applyBubbleStyle(selectedItem);
+    }
+  });
+
+  opacitySlider.addEventListener('input', function() {
+    var v = parseInt(opacitySlider.value, 10);
+    currentOpacity = v;
+    opacityVal.textContent = v;
+    if (selectedItem) {
+      selectedItem.dataset.opacity = v;
+      if (selectedItem.dataset.type === 'text') applyTextStyle(selectedItem);
+      else if (selectedItem.dataset.type === 'bubble') applyBubbleStyle(selectedItem);
+    }
+  });
+
+  borderSlider.addEventListener('input', function() {
+    var v = parseInt(borderSlider.value, 10);
+    currentBorderWidth = v;
+    borderVal.textContent = v;
+    if (selectedItem && selectedItem.dataset.type === 'bubble') {
+      selectedItem.dataset.borderWidth = v;
+      applyBubbleStyle(selectedItem);
+    }
+  });
+
+  radiusSlider.addEventListener('input', function() {
+    var v = parseInt(radiusSlider.value, 10);
+    currentRadius = v;
+    radiusVal.textContent = v;
+    if (selectedItem && selectedItem.dataset.type === 'bubble') {
+      selectedItem.dataset.radius = v;
+      applyBubbleStyle(selectedItem);
+    }
+  });
+
+  // ★ 尾巴粗细
+  tailSizeSlider.addEventListener('input', function() {
+    var v = parseInt(tailSizeSlider.value, 10);
+    currentTailSize = v;
+    tailSizeVal.textContent = v;
+    if (selectedItem && selectedItem.dataset.type === 'bubble') {
+      selectedItem.dataset.tailSize = v;
+      applyBubbleStyle(selectedItem);
+    }
+  });
+
+  // ★ 尾巴倾斜
+  tailSkewSlider.addEventListener('input', function() {
+    var v = parseInt(tailSkewSlider.value, 10);
+    currentTailSkew = v;
+    tailSkewVal.textContent = v + '°';
+    if (selectedItem && selectedItem.dataset.type === 'bubble') {
+      selectedItem.dataset.tailSkew = v;
+      applyBubbleStyle(selectedItem);
+    }
+  });
+
+  // 点击空白取消选中
+  editorStage.addEventListener('pointerdown', function(e) {
+    if (e.target === editorStage || e.target === placeholder) {
+      deselectAll();
+    }
+  });
+
+  // ==================== 导出 ====================
+  exportBtn.addEventListener('click', function() {
+    if (canvasWrap.style.display === 'none' || !bgImage.src) {
+      showToast('请先导入图片');
+      return;
+    }
+    showToast('正在生成…', 2000);
+
+    var img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function() {
+      var canvas = document.createElement('canvas');
+      var ctx = canvas.getContext('2d');
+      var W = img.naturalWidth;
+      var H = img.naturalHeight;
+      canvas.width = W;
+      canvas.height = H;
+      ctx.drawImage(img, 0, 0, W, H);
+
+      var imgRect = bgImage.getBoundingClientRect();
+      var wrapRect = canvasWrap.getBoundingClientRect();
+      var scaleX = W / imgRect.width;
+      var scaleY = H / imgRect.height;
+      var offsetX = imgRect.left - wrapRect.left;
+      var offsetY = imgRect.top - wrapRect.top;
+
+      var items = overlayLayer.querySelectorAll('.draggable-item');
+      for (var i = 0; i < items.length; i++) {
+        var el = items[i];
+        var elRect = el.getBoundingClientRect();
+        var x = (elRect.left - wrapRect.left - offsetX) * scaleX;
+        var y = (elRect.top - wrapRect.top - offsetY) * scaleY;
+        var fontSize = parseInt(el.dataset.fontSize || '22', 10) * scaleY;
+        var text = el.dataset.text || '';
+        var type = el.dataset.type;
+        var opacity = parseInt(el.dataset.opacity || '100', 10) / 100;
+        var font = el.dataset.font || currentFont;
+
+        ctx.save();
+
+        if (type === 'text') {
+          // 文字块整体透明度可以保留
+          ctx.globalAlpha = opacity;
+          var textColor = el.dataset.color || '#1a1d21';
+          ctx.font = '700 ' + fontSize + 'px ' + font;
+          ctx.fillStyle = textColor;
+          ctx.textBaseline = 'top';
+          ctx.shadowColor = 'rgba(0,0,0,0.6)';
+          ctx.shadowBlur = 8 * scaleY;
+          ctx.shadowOffsetY = 2 * scaleY;
+          var lines = text.split('\n');
+          var lineHeight = fontSize * 1.25;
+          for (var j = 0; j < lines.length; j++) {
+            ctx.fillText(lines[j], x + 10 * scaleX, y + 6 * scaleY + j * lineHeight);
+          }
+        } else if (type === 'bubble') {
+          // ★ 对话框：只有背景和尾巴有透明度，边框和文字完全不透明
+          ctx.globalAlpha = 1; // 先重置
+          drawBubbleToCanvas(ctx, el, x, y, elRect, scaleX, scaleY, W, H, opacity);
+        }
+        ctx.restore();
+      }
+
+      try {
+        var dataUrl = canvas.toDataURL('image/png');
+        var a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = 'edited_' + Date.now() + '.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('✅ 已导出');
+      } catch (err) {
+        showToast('导出失败：' + err.message);
+      }
+    };
+    img.onerror = function() { showToast('导出失败'); };
+    img.src = bgImage.src;
+  });
+
+  function drawBubbleToCanvas(ctx, el, x, y, elRect, scaleX, scaleY, W, H, bgOpacity) {
+    var style = el.dataset.style || 'rounded';
+    var tail = el.dataset.tail || 'none';
+    var bgColor = el.dataset.bgColor || '#ffffff';
+    var borderColor = el.dataset.borderColor || '#1a1d21';
+    var borderWidth = parseInt(el.dataset.borderWidth || '0', 10) * scaleX;
+    var radius = parseInt(el.dataset.radius || '20', 10) * scaleX;
+    var text = el.dataset.text || '';
+    var fontSize = parseInt(el.dataset.fontSize || '22', 10) * scaleY;
+    var textColor = el.dataset.color;
+    var font = el.dataset.font || currentFont;
+    var bw = elRect.width * scaleX;
+    var bh = elRect.height * scaleY;
+    var tailSize = parseInt(el.dataset.tailSize || '14', 10) * scaleX;
+    var tailSkew = parseInt(el.dataset.tailSkew || '0', 10);
+
+    // 解析背景色为 rgba，只让背景有透明度
+    var hex = bgColor.replace('#','');
+    var r = parseInt(hex.substr(0,2),16);
+    var g = parseInt(hex.substr(2,2),16);
+    var b = parseInt(hex.substr(4,2),16);
+    var bgRgba = 'rgba(' + r + ',' + g + ',' + b + ',' + bgOpacity + ')';
+    var tailRgba = bgRgba; // 尾巴和背景一致
+
+    if (!textColor) {
+      var brightness = (r*299 + g*587 + b*114) / 1000;
+      textColor = brightness > 128 ? '#1a1d21' : '#ffffff';
+    }
+
+    // 填充背景（带透明度）
+    ctx.fillStyle = bgRgba;
+    // 边框保持完全不透明（除非边框宽度为0）
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = borderWidth;
+    ctx.shadowColor = 'rgba(0,0,0,0.3)';
+    ctx.shadowBlur = 12 * scaleX;
+    ctx.shadowOffsetY = 4 * scaleY;
+
+    if (style === 'rounded') {
+      roundRect(ctx, x, y, bw, bh, radius);
+      ctx.fill();
+      if (borderWidth > 0) ctx.stroke();
+      drawTail(ctx, tail, x, y, bw, bh, tailRgba, borderColor, borderWidth, tailSize, tailSkew);
+    } else if (style === 'rect') {
+      ctx.beginPath();
+      ctx.rect(x, y, bw, bh);
+      ctx.fill();
+      if (borderWidth > 0) ctx.stroke();
+      drawTail(ctx, tail, x, y, bw, bh, tailRgba, borderColor, borderWidth, tailSize, tailSkew);
+    } else if (style === 'ellipse' || style === 'thought') {
+      ctx.beginPath();
+      ctx.ellipse(x + bw/2, y + bh/2, bw/2, bh/2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (borderWidth > 0) ctx.stroke();
+      if (style === 'thought') {
+        ctx.beginPath();
+        ctx.arc(x + 20*scaleX, y + bh + 12*scaleY, 8*scaleX, 0, Math.PI*2);
+        ctx.fillStyle = tailRgba;
+        ctx.fill();
+        if (borderWidth > 0) ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x + 8*scaleX, y + bh + 24*scaleY, 5*scaleX, 0, Math.PI*2);
+        ctx.fill();
+        if (borderWidth > 0) ctx.stroke();
+      }
+    } else if (style === 'narration') {
+      ctx.beginPath();
+      ctx.rect(x, y, bw, bh);
+      ctx.fill();
+      if (borderWidth > 0) ctx.stroke();
+      // 旁白左侧粗线，用 borderColor 保持不透明
+      ctx.fillStyle = borderColor;
+      ctx.fillRect(x, y, 4 * scaleX, bh);
+    } else if (style === 'exclaim') {
+      drawExplosion(ctx, x, y, bw, bh, bgRgba, borderColor, borderWidth);
+    }
+
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    // 文字完全不透明
+    ctx.fillStyle = textColor;
+    ctx.font = '600 ' + fontSize + 'px ' + font;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    var lines = text.split('\n');
+    var lineHeight = fontSize * 1.4;
+    var totalH = lines.length * lineHeight;
+    var startY = y + bh/2 - totalH/2 + lineHeight/2;
+    var centerX = x + bw/2;
+    for (var k = 0; k < lines.length; k++) {
+      ctx.fillText(lines[k], centerX, startY + k * lineHeight);
+    }
+  }
+
+  function drawTail(ctx, tail, x, y, bw, bh, bgColorRgba, borderColor, borderWidth, size, skew) {
+    if (tail === 'none') return;
+    ctx.fillStyle = bgColorRgba; // 尾巴填充带透明度
+    ctx.strokeStyle = borderColor; // 边框不透明
+    ctx.lineWidth = borderWidth;
+
+    ctx.save();
+    ctx.beginPath();
+
+    if (tail === 'bottom-left') {
+      var offset = Math.tan(skew * Math.PI / 180) * size;
+      ctx.moveTo(x + 22, y + bh);
+      ctx.lineTo(x + 22 + size + offset, y + bh);
+      ctx.lineTo(x + 22, y + bh + size);
+      ctx.closePath();
+    } else if (tail === 'bottom-right') {
+      var offset2 = Math.tan(skew * Math.PI / 180) * size;
+      ctx.moveTo(x + bw - 22 - size - offset2, y + bh);
+      ctx.lineTo(x + bw - 22, y + bh);
+      ctx.lineTo(x + bw - 22, y + bh + size);
+      ctx.closePath();
+    } else if (tail === 'top-left') {
+      var offset3 = Math.tan(skew * Math.PI / 180) * size;
+      ctx.moveTo(x + 22, y);
+      ctx.lineTo(x + 22 + size + offset3, y);
+      ctx.lineTo(x + 22, y - size);
+      ctx.closePath();
+    } else if (tail === 'top-right') {
+      var offset4 = Math.tan(skew * Math.PI / 180) * size;
+      ctx.moveTo(x + bw - 22 - size - offset4, y);
+      ctx.lineTo(x + bw - 22, y);
+      ctx.lineTo(x + bw - 22, y - size);
+      ctx.closePath();
+    } else if (tail === 'left') {
+      var offset5 = Math.tan(skew * Math.PI / 180) * size;
+      ctx.moveTo(x, y + bh/2 - size/2 - offset5);
+      ctx.lineTo(x, y + bh/2 + size/2 - offset5);
+      ctx.lineTo(x - size, y + bh/2);
+      ctx.closePath();
+    } else if (tail === 'right') {
+      var offset6 = Math.tan(skew * Math.PI / 180) * size;
+      ctx.moveTo(x + bw, y + bh/2 - size/2 + offset6);
+      ctx.lineTo(x + bw, y + bh/2 + size/2 + offset6);
+      ctx.lineTo(x + bw + size, y + bh/2);
+      ctx.closePath();
+    }
+    ctx.fill();
+    if (borderWidth > 0) ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawExplosion(ctx, x, y, bw, bh, bgColorRgba, borderColor, borderWidth) {
+    ctx.fillStyle = bgColorRgba;
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = borderWidth;
+    var spikes = 12;
+    var cx = x + bw/2;
+    var cy = y + bh/2;
+    ctx.beginPath();
+    for (var i = 0; i < spikes * 2; i++) {
+      var angle = (Math.PI * 2 / (spikes * 2)) * i;
+      var r = (i % 2 === 0) ? 1 : 0.85;
+      var px = cx + Math.cos(angle) * (bw/2) * r;
+      var py = cy + Math.sin(angle) * (bh/2) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    if (borderWidth > 0) ctx.stroke();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  // 初始化
+  updateToolbarState();
+  updateSpecArea();
+
+  // 默认打开样式面板和颜色面板
+  document.getElementById('stylePanel').classList.add('open');
+  document.getElementById('colorPanel').classList.add('open');
+  document.getElementById('sizePanel').classList.add('open');
+
+  console.log('[初始化] 编辑器 Pro 已就绪');
+})();
+</script>
+</body>
+</html>isplay:flex; flex-direction:column; align-items:center; gap:2px;
+    background:#1e2227; border:1px solid #2e3238; border-radius:14px;
+    padding:6px 10px; color:#cbd5e1; font-size:10px; font-weight:600;
+    cursor:pointer; transition:all .15s ease; min-width:52px;
+    font-family:inherit;
+  }
+  .tool-btn:active { transform:scale(0.94); }
+  .tool-btn .ico { font-size:16px; line-height:1; }
+  .tool-btn:disabled { opacity:.4; pointer-events:none; }
+
+  /* 样式滚动条 */
+  .style-scroll {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 4px 2px;
+    scrollbar-width: none;
+  }
+  .style-scroll::-webkit-scrollbar { display: none; }
+  .style-chip {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border-radius: 20px;
+    background: #1e2227;
+    border: 1px solid #2e3238;
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .style-chip.active {
+    background: #3b7cff;
+    border-color: #3b7cff;
+    color: #fff;
+  }
+
+  /* ============ 折叠面板 ============ */
+  .panel {
+    background: #181c21;
+    border-radius: 14px;
+    border: 1px solid #262a30;
+    overflow: hidden;
+  }
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    cursor: pointer;
+    user-select: none;
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .panel-header:active { background: #1f242b; }
+  .panel-header .arrow {
+    color: #6e7887;
+    font-size: 12px;
+    transition: transform 0.2s ease;
+  }
+  .panel.open .panel-header .arrow {
+    transform: rotate(180deg);
+  }
+  .panel-body {
+    display: none;
+    padding: 0 12px 12px 12px;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .panel.open .panel-body { display: flex; }
+
+  /* 面板底部取消按钮 */
+  .panel-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    padding-top: 8px;
+    border-top: 1px solid #262a30;
+    margin-top: 4px;
+  }
+  .btn-cancel {
+    padding: 6px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 20px;
+    border: 1px solid #3a4048;
+    background: transparent;
+    color: #a0aab8;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-cancel:active { background: #2a3038; }
+  .btn-apply {
+    padding: 6px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 20px;
+    border: none;
+    background: #3b7cff;
+    color: #fff;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-apply:active { background: #2e6bef; }
+
+  .section-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 6px;
+    color: #8e98a6;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    margin-top: 4px;
+  }
+
+  .color-row { display:flex; gap:6px; justify-content:center; align-items:center; flex-wrap:wrap; }
+  .color-dot {
+    width:24px; height:24px; border-radius:50%; cursor:pointer;
+    border:2px solid transparent; transition:all .15s ease; flex-shrink:0;
+    position: relative;
+  }
+  /* ★★★ 颜色选中标记：白色圆环 + 蓝色外圈 + 对勾 ★★★ */
+  .color-dot.active {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px #3b7cff, 0 0 0 4px rgba(59,124,255,.4);
+  }
+  .color-dot.active::before {
+    content: '✓';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 900;
+    text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.6);
+    pointer-events: none;
+  }
+  .color-dot.active[data-color="#ffffff"]::before,
+  .color-dot.active[data-bg-color="#ffffff"]::before,
+  .color-dot.active[data-border-color="#ffffff"]::before,
+  .color-dot.active[data-bg-color="#feca57"]::before,
+  .color-dot.active[data-border-color="#feca57"]::before,
+  .color-dot.active[data-color="#feca57"]::before {
+    color: #1a1d21;
+    text-shadow: 0 1px 2px rgba(255,255,255,.5);
+  }
+
+  .color-dot.custom {
+    background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  }
+  .color-dot.custom::after {
+    content:'+';
+    position:absolute;
+    top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    color:#fff;
+    font-weight:700;
+    font-size:14px;
+    text-shadow:0 1px 2px rgba(0,0,0,.8);
+  }
+  .color-dot.custom.active::before { content: '✓'; }
+
+  .slider-row {
+    display:flex; align-items:center; gap:8px; padding:0 6px;
+    color:#8e98a6; font-size:11px;
+  }
+  .slider-row .lbl { min-width: 52px; color: #a0aab8; font-weight: 600; }
+  .slider-row input[type="range"] {
+    flex:1; -webkit-appearance:none; appearance:none; height:4px;
+    background:#2e3238; border-radius:2px; outline:none;
+  }
+  .slider-row input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance:none; width:16px; height:16px; border-radius:50%;
+    background:#3b7cff; cursor:pointer; box-shadow:0 2px 6px rgba(59,124,255,.5);
+  }
+  .slider-row .val { min-width:36px; text-align:right; color:#e0e6ed; font-weight:600; font-variant-numeric: tabular-nums; }
+
+  /* 字体弹层 */
+  .font-picker-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    display: none;
+    z-index: 300;
+    align-items: flex-end;
+  }
+  .font-picker-overlay.show { display: flex; }
+  .font-picker {
+    background: #1a1e23;
+    border-radius: 24px 24px 0 0;
+    padding: 16px;
+    width: 100%;
+    max-height: 65%;
+    overflow-y: auto;
+    border-top: 1px solid #2e3238;
+    animation: slideUp 0.2s ease;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+  .font-picker h3 {
+    color: #e0e6ed;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .font-picker h3 .close {
+    cursor: pointer;
+    font-size: 18px;
+    color: #8e98a6;
+    padding: 4px 8px;
+  }
+  .font-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .font-option {
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: #242a32;
+    border: 1px solid #2e3238;
+    color: #e0e6ed;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .font-option.active {
+    border-color: #3b7cff;
+    background: #2a3441;
+  }
+  .font-option .check {
+    color: #3b7cff;
+    font-weight: 700;
+    display: none;
+  }
+  .font-option.active .check { display: block; }
+
+  .home-indicator {
+    margin:4px auto 8px; width:130px; height:5px; background:#3d424a;
+    border-radius:40px; opacity:.7; flex-shrink:0;
+  }
+
+  .toast {
+    position:absolute; bottom:100px; left:50%;
+    transform:translateX(-50%) translateY(20px);
+    background:rgba(0,0,0,.85); color:#fff; padding:10px 20px;
+    border-radius:40px; font-size:13px; font-weight:500; opacity:0;
+    pointer-events:none; transition:all .3s ease; z-index:100;
+    white-space:nowrap;
+    border:1px solid rgba(255,255,255,.1);
+  }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  .loading-mask {
+    position:absolute; top:0; left:0; width:100%; height:100%;
+    background:rgba(0,0,0,.6); display:none;
+    align-items:center; justify-content:center; z-index:200;
+    color:#fff; font-size:14px; font-weight:500;
+    flex-direction: column; gap: 12px;
+  }
+  .loading-mask.show { display:flex; }
+  .loading-spinner {
+    width: 32px; height: 32px;
+    border: 3px solid rgba(255,255,255,.2);
+    border-top-color: #3b7cff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width:420px) {
+    .phone-frame { height:95vh; border-radius:36px;
+      box-shadow:0 20px 40px rgba(0,0,0,.9),0 0 0 6px #1e2023,0 0 0 10px #2a2d31; }
+    .editor-stage { margin:0 10px; }
+    .toolbar { padding:8px 10px 6px 10px; }
+    .tool-btn { min-width:48px; padding:5px 6px; font-size:9px; }
+    .app-bar h1 { font-size:17px; }
+  }
+</style>
+</head>
+<body>
+<div class="phone-frame" id="app">
+  <div class="status-bar">
+    <span>9:41</span>
+    <span>📶 🔋</span>
+  </div>
+
+  <div class="app-bar">
+    <h1>图片编辑器 Pro</h1>
+    <div class="actions">
+      <label class="btn btn-sm import-label" id="importLabel">
+        <input type="file" id="fileInput" accept="image/*">
+        📁 导入
+      </label>
+      <button class="btn btn-primary" id="exportBtn" type="button">导出</button>
+    </div>
+  </div>
+
+  <div class="editor-stage" id="editorStage">
+    <div class="placeholder" id="placeholder">
+      <div class="icon">🖼️</div>
+      <div class="text">点击“导入”按钮<br>选择一张图片开始编辑</div>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap" style="display:none;">
+      <img id="bgImage" alt="背景图片">
+      <div class="overlay-layer" id="overlayLayer"></div>
+    </div>
+    <div class="loading-mask" id="loadingMask">
+      <div class="loading-spinner"></div>
+      <div>正在处理图片…</div>
+    </div>
+  </div>
+
+  <!-- ★ 工具栏：未选中时只显示工具按钮 -->
+  <div class="toolbar" id="toolbar">
+    <!-- 工具按钮 -->
+    <div class="tool-row">
+      <button class="tool-btn" id="addTextBtn" type="button" disabled>
+        <span class="ico">T</span><span>文字</span>
+      </button>
+      <button class="tool-btn" id="addBubbleBtn" type="button" disabled>
+        <span class="ico">💬</span><span>对话框</span>
+      </button>
+      <button class="tool-btn" id="fontBtn" type="button" disabled>
+        <span class="ico">Aa</span><span>字体</span>
+      </button>
+      <button class="tool-btn" id="deleteSelectedBtn" type="button" disabled>
+        <span class="ico">🗑️</span><span>删除</span>
+      </button>
+      <button class="tool-btn" id="resetBtn" type="button" disabled>
+        <span class="ico">↺</span><span>清空</span>
+      </button>
+    </div>
+
+    <!-- ★★★ 规格面板（只在选中元素时显示，可折叠，互不遮挡） ★★★ -->
+    <div id="specArea" style="display:none; flex-direction:column; gap:8px;">
+
+      <!-- 1. 样式面板 -->
+      <div class="panel" id="stylePanel">
+        <div class="panel-header" data-toggle="stylePanel">
+          <span>🎨 样式</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="panel-body">
+          <div class="style-scroll" id="styleScroll">
+            <div class="style-chip active" data-style="rounded">💬 圆角</div>
+            <div class="style-chip" data-style="rect">▭ 矩形</div>
+            <div class="style-chip" data-style="ellipse">⬭ 椭圆</div>
+            <div class="style-chip" data-style="thought">💭 想象</div>
+            <div class="style-chip" data-style="narration">📖 旁白</div>
+            <div class="style-chip" data-style="exclaim">💥 爆炸</div>
+          </div>
+          <div class="panel-actions">
+            <button class="btn-cancel" data-cancel="style">取消调整</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 尾巴面板 -->
+      <div class="panel" id="tailPanel">
+        <div class="panel-header" data-toggle="tailPanel">
+          <span>🔺 尾巴</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="panel-body">
+          <div class="style-scroll" id="tailScroll">
+            <div class="style-chip active" data-tail="none">无尾巴</div>
+            <div class="style-chip" data-tail="bottom-left">↙ 左下</div>
+            <div class="style-chip" data-tail="bottom-right">↘ 右下</div>
+            <div class="style-chip" data-tail="top-left">↖ 左上</div>
+            <div class="style-chip" data-tail="top-right">↗ 右上</div>
+            <div class="style-chip" data-tail="left">← 左</div>
+            <div class="style-chip" data-tail="right">→ 右</div>
+          </div>
+          <!-- ★ 尾巴粗细/倾斜 -->
+          <div class="slider-row" id="tailSizeRow" style="display:none;">
+            <span class="lbl">粗细</span>
+            <input type="range" id="tailSizeSlider" min="6" max="30" value="14" step="1">
+            <span class="val" id="tailSizeVal">14</span>
+          </div>
+          <div class="slider-row" id="tailSkewRow" style="display:none;">
+            <span class="lbl">倾斜</span>
+            <input type="range" id="tailSkewSlider" min="-45" max="45" value="0" step="1">
+            <span class="val" id="tailSkewVal">0°</span>
+          </div>
+          <div class="panel-actions">
+            <button class="btn-cancel" data-cancel="tail">取消调整</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 颜色面板 -->
+      <div class="panel" id="colorPanel">
+        <div class="panel-header" data-toggle="colorPanel">
+          <span>🎨 颜色</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="panel-body">
+          <div class="section-label"><span>文字颜色</span></div>
+          <div class="color-row" id="textColorRow">
+            <div class="color-dot" data-color="#ffffff" style="background:#ffffff;"></div>
+            <div class="color-dot active" data-color="#1a1d21" style="background:#1a1d21;"></div>
+            <div class="color-dot" data-color="#ff4757" style="background:#ff4757;"></div>
+            <div class="color-dot" data-color="#2ed573" style="background:#2ed573;"></div>
+            <div class="color-dot" data-color="#3b7cff" style="background:#3b7cff;"></div>
+            <div class="color-dot" data-color="#feca57" style="background:#feca57;"></div>
+            <div class="color-dot" data-color="#a55eea" style="background:#a55eea;"></div>
+            <div class="color-dot custom" data-custom="text" title="自定义颜色"></div>
+          </div>
+
+          <div class="section-label" id="bgColorLabel" style="display:none;"><span>背景颜色</span></div>
+          <div class="color-row" id="bgColorRow" style="display:none;">
+            <div class="color-dot active" data-bg-color="#ffffff" style="background:#ffffff;"></div>
+            <div class="color-dot" data-bg-color="#feca57" style="background:#feca57;"></div>
+            <div class="color-dot" data-bg-color="#ff4757" style="background:#ff4757;"></div>
+            <div class="color-dot" data-bg-color="#2ed573" style="background:#2ed573;"></div>
+            <div class="color-dot" data-bg-color="#3b7cff" style="background:#3b7cff;"></div>
+            <div class="color-dot" data-bg-color="#a55eea" style="background:#a55eea;"></div>
+            <div class="color-dot" data-bg-color="#1a1d21" style="background:#1a1d21;"></div>
+            <div class="color-dot custom" data-custom="bg" title="自定义背景色"></div>
+          </div>
+
+          <div class="section-label" id="borderColorLabel" style="display:none;"><span>边框颜色</span></div>
+          <div class="color-row" id="borderColorRow" style="display:none;">
+            <div class="color-dot active" data-border-color="#1a1d21" style="background:#1a1d21;"></div>
+            <div class="color-dot" data-border-color="#ffffff" style="background:#ffffff;"></div>
+            <div class="color-dot" data-border-color="#ff4757" style="background:#ff4757;"></div>
+            <div class="color-dot" data-border-color="#2ed573" style="background:#2ed573;"></div>
+            <div class="color-dot" data-border-color="#3b7cff" style="background:#3b7cff;"></div>
+            <div class="color-dot" data-border-color="#feca57" style="background:#feca57;"></div>
+            <div class="color-dot" data-border-color="#a55eea" style="background:#a55eea;"></div>
+            <div class="color-dot custom" data-custom="border" title="自定义边框色"></div>
+          </div>
+
+          <div class="panel-actions">
+            <button class="btn-cancel" data-cancel="color">取消调整</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. 尺寸面板 -->
+      <div class="panel" id="sizePanel">
+        <div class="panel-header" data-toggle="sizePanel">
+          <span>📐 尺寸</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="panel-body">
+          <div class="slider-row">
+            <span class="lbl">字号</span>
+            <input type="range" id="fontSizeSlider" min="12" max="96" value="22" step="1" disabled>
+            <span class="val" id="fontSizeVal">22</span>
+          </div>
+          <div class="slider-row" id="widthRow" style="display:none;">
+            <span class="lbl">宽度</span>
+            <input type="range" id="widthSlider" min="40" max="400" value="120" step="1">
+            <span class="val" id="widthVal">120</span>
+          </div>
+          <div class="slider-row" id="heightRow" style="display:none;">
+            <span class="lbl">高度</span>
+            <input type="range" id="heightSlider" min="30" max="400" value="60" step="1">
+            <span class="val" id="heightVal">60</span>
+          </div>
+          <div class="slider-row" id="paddingRow" style="display:none;">
+            <span class="lbl">内边距</span>
+            <input type="range" id="paddingSlider" min="0" max="60" value="12" step="1">
+            <span class="val" id="paddingVal">12</span>
+          </div>
+          <div class="slider-row" id="radiusRow" style="display:none;">
+            <span class="lbl">圆角</span>
+            <input type="range" id="radiusSlider" min="0" max="60" value="20" step="1">
+            <span class="val" id="radiusVal">20</span>
+          </div>
+          <div class="panel-actions">
+            <button class="btn-cancel" data-cancel="size">取消调整</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. 边框面板 -->
+      <div class="panel" id="borderPanel">
+        <div class="panel-header" data-toggle="borderPanel">
+          <span>🖌️ 边框 / 透明度</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="panel-body">
+          <div class="slider-row" id="borderRow">
+            <span class="lbl">边框</span>
+            <input type="range" id="borderSlider" min="0" max="10" value="0" step="1" disabled>
+            <span class="val" id="borderVal">0</span>
+          </div>
+          <div class="slider-row" id="opacityRow">
+            <span class="lbl">透明度</span>
+            <input type="range" id="opacitySlider" min="10" max="100" value="100" step="1" disabled>
+            <span class="val" id="opacityVal">100</span>
+          </div>
+          <div class="panel-actions">
+            <button class="btn-cancel" data-cancel="border">取消调整</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="home-indicator"></div>
+  <div class="toast" id="toast"></div>
+
+  <input type="color" id="colorPicker" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;">
+
+  <div class="font-picker-overlay" id="fontPickerOverlay">
+    <div class="font-picker" id="fontPicker">
+      <h3>
+        <span>选择字体</span>
+        <span class="close" id="fontPickerClose">✕</span>
+      </h3>
+      <div class="font-list" id="fontList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  var bgImage = document.getElementById('bgImage');
+  var placeholder = document.getElementById('placeholder');
+  var overlayLayer = document.getElementById('overlayLayer');
+  var exportBtn = document.getElementById('exportBtn');
+  var fileInput = document.getElementById('fileInput');
+  var importLabel = document.getElementById('importLabel');
+  var addTextBtn = document.getElementById('addTextBtn');
+  var addBubbleBtn = document.getElementById('addBubbleBtn');
+  var fontBtn = document.getElementById('fontBtn');
+  var deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  var fontSizeSlider = document.getElementById('fontSizeSlider');
+  var fontSizeVal = document.getElementById('fontSizeVal');
+  var widthSlider = document.getElementById('widthSlider');
+  var widthVal = document.getElementById('widthVal');
+  var heightSlider = document.getElementById('heightSlider');
+  var heightVal = document.getElementById('heightVal');
+  var paddingSlider = document.getElementById('paddingSlider');
+  var paddingVal = document.getElementById('paddingVal');
+  var opacitySlider = document.getElementById('opacitySlider');
+  var opacityVal = document.getElementById('opacityVal');
+  var borderSlider = document.getElementById('borderSlider');
+  var borderVal = document.getElementById('borderVal');
+  var radiusSlider = document.getElementById('radiusSlider');
+  var radiusVal = document.getElementById('radiusVal');
+  var tailSizeSlider = document.getElementById('tailSizeSlider');
+  var tailSizeVal = document.getElementById('tailSizeVal');
+  var tailSkewSlider = document.getElementById('tailSkewSlider');
+  var tailSkewVal = document.getElementById('tailSkewVal');
+  var textColorRow = document.getElementById('textColorRow');
+  var bgColorRow = document.getElementById('bgColorRow');
+  var borderColorRow = document.getElementById('borderColorRow');
+  var bgColorLabel = document.getElementById('bgColorLabel');
+  var borderColorLabel = document.getElementById('borderColorLabel');
+  var widthRow = document.getElementById('widthRow');
+  var heightRow = document.getElementById('heightRow');
+  var paddingRow = document.getElementById('paddingRow');
+  var borderRow = document.getElementById('borderRow');
+  var radiusRow = document.getElementById('radiusRow');
+  var tailSizeRow = document.getElementById('tailSizeRow');
+  var tailSkewRow = document.getElementById('tailSkewRow');
+  var styleScroll = document.getElementById('styleScroll');
+  var tailScroll = document.getElementById('tailScroll');
+  var specArea = document.getElementById('specArea');
+  var toast = document.getElementById('toast');
+  var editorStage = document.getElementById('editorStage');
+  var canvasWrap = document.getElementById('canvasWrap');
+  var loadingMask = document.getElementById('loadingMask');
+  var colorPicker = document.getElementById('colorPicker');
+  var fontPickerOverlay = document.getElementById('fontPickerOverlay');
+  var fontPickerClose = document.getElementById('fontPickerClose');
+  var fontList = document.getElementById('fontList');
+
+  var selectedItem = null;
+  var currentColor = '#1a1d21';
+  var currentBgColor = '#ffffff';
+  var currentBorderColor = '#1a1d21';
+  var currentFontSize = 22;
+  var currentWidth = 120;
+  var currentHeight = 60;
+  var currentPadding = 12;
+  var currentOpacity = 100;
+  var currentBorderWidth = 0;
+  var currentRadius = 20;
+  var currentTailSize = 14;
+  var currentTailSkew = 0;
+  var currentFont = '"Noto Sans SC", system-ui, sans-serif';
+  var itemIdCounter = 0;
+  var pendingCustomType = null;
+
+  // 用于取消调整的备份
+  var backupState = null;
+
+  var FONTS = [
+    { name: '系统默认', value: 'system-ui, -apple-system, sans-serif' },
+    { name: 'Noto Sans SC 思源黑体', value: '"Noto Sans SC", sans-serif' },
+    { name: 'Noto Serif SC 思源宋体', value: '"Noto Serif SC", serif' },
+    { name: 'ZCOOL KuaiLe 站酷快乐体', value: '"ZCOOL KuaiLe", cursive' },
+    { name: 'ZCOOL QingKe 站酷庆科黄油', value: '"ZCOOL QingKe HuangYou", cursive' },
+    { name: 'Ma Shan Zheng 马善政毛笔', value: '"Ma Shan Zheng", cursive' },
+    { name: 'Long Cang 龙藏体', value: '"Long Cang", cursive' },
+    { name: 'Zhi Mang Xing 志莽行书', value: '"Zhi Mang Xing", cursive' },
+    { name: 'Liu Jian Mao Cao 柳建毛草', value: '"Liu Jian Mao Cao", cursive' },
+    { name: 'Roboto', value: '"Roboto", sans-serif' },
+    { name: 'Playfair Display', value: '"Playfair Display", serif' },
+    { name: 'Pacifico', value: '"Pacifico", cursive' },
+    { name: 'Bebas Neue', value: '"Bebas Neue", sans-serif' },
+    { name: 'Arial', value: 'Arial, Helvetica, sans-serif' },
+    { name: 'Times New Roman', value: '"Times New Roman", Times, serif' },
+    { name: 'Courier New', value: '"Courier New", Courier, monospace' },
+    { name: 'Georgia', value: 'Georgia, serif' },
+    { name: 'Comic Sans MS', value: '"Comic Sans MS", cursive' },
+    { name: 'Impact', value: 'Impact, sans-serif' }
+  ];
+
+  function showToast(msg, duration) {
+    duration = duration || 1800;
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(function() { toast.classList.remove('show'); }, duration);
+  }
+
+  function showLoading(show) {
+    loadingMask.classList.toggle('show', show);
+  }
+
+  // ==================== 面板折叠 ====================
+  document.querySelectorAll('.panel-header').forEach(function(header) {
+    header.addEventListener('click', function() {
+      var panel = header.parentElement;
+      panel.classList.toggle('open');
+    });
+  });
+
+  // ★ 取消调整按钮
+  document.querySelectorAll('[data-cancel]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var type = btn.dataset.cancel;
+      if (type === 'color') {
+        // 恢复颜色
+        if (selectedItem) {
+          applyBubbleStyle(selectedItem);
+          applyTextStyle(selectedItem);
+        }
+        showToast('已取消颜色调整');
+      } else if (type === 'style') {
+        showToast('已取消样式调整');
+      } else if (type === 'tail') {
+        showToast('已取消尾巴调整');
+      } else if (type === 'size') {
+        showToast('已取消尺寸调整');
+      } else if (type === 'border') {
+        showToast('已取消边框调整');
+      }
+    });
+  });
+
+  // ==================== 选中/取消选中 ====================
+  function deselectAll() {
+    var items = document.querySelectorAll('.draggable-item.selected');
+    for (var i = 0; i < items.length; i++) items[i].classList.remove('selected');
+    selectedItem = null;
+    updateToolbarState();
+    updateSpecArea();
+  }
+
+  function selectItem(el) {
+    if (selectedItem === el) return;
+    deselectAll();
+    if (el) {
+      el.classList.add('selected');
+      selectedItem = el;
+      syncSlidersFromItem(el);
+      syncColorsFromItem(el);
+    }
+    updateToolbarState();
+    updateSpecArea();
+  }
+
+  function syncSlidersFromItem(el) {
+    var fs = parseInt(el.dataset.fontSize || '22', 10);
+    currentFontSize = fs;
+    fontSizeSlider.value = fs;
+    fontSizeVal.textContent = fs;
+    fontSizeSlider.disabled = false;
+
+    var w = parseInt(el.dataset.width || el.offsetWidth || '120', 10);
+    currentWidth = w;
+    widthSlider.value = w;
+    widthVal.textContent = w;
+
+    var h = parseInt(el.dataset.height || el.offsetHeight || '60', 10);
+    currentHeight = h;
+    heightSlider.value = h;
+    heightVal.textContent = h;
+
+    var pad = parseInt(el.dataset.padding || '12', 10);
+    currentPadding = pad;
+    paddingSlider.value = pad;
+    paddingVal.textContent = pad;
+
+    var op = parseInt(el.dataset.opacity || '100', 10);
+    currentOpacity = op;
+    opacitySlider.value = op;
+    opacityVal.textContent = op;
+    opacitySlider.disabled = false;
+
+    var bw = parseInt(el.dataset.borderWidth || '0', 10);
+    currentBorderWidth = bw;
+    borderSlider.value = bw;
+    borderVal.textContent = bw;
+    borderSlider.disabled = false;
+
+    var rd = parseInt(el.dataset.radius || '20', 10);
+    currentRadius = rd;
+    radiusSlider.value = rd;
+    radiusVal.textContent = rd;
+
+    var ts = parseInt(el.dataset.tailSize || '14', 10);
+    currentTailSize = ts;
+    tailSizeSlider.value = ts;
+    tailSizeVal.textContent = ts;
+
+    var tk = parseInt(el.dataset.tailSkew || '0', 10);
+    currentTailSkew = tk;
+    tailSkewSlider.value = tk;
+    tailSkewVal.textContent = tk + '°';
+
+    if (el.dataset.font) currentFont = el.dataset.font;
+  }
+
+  function syncColorsFromItem(el) {
+    if (el.dataset.color) {
+      currentColor = el.dataset.color;
+      updateColorDots(textColorRow, el.dataset.color, 'color');
+    }
+    if (el.dataset.bgColor) {
+      currentBgColor = el.dataset.bgColor;
+      updateColorDots(bgColorRow, el.dataset.bgColor, 'bg-color');
+    }
+    if (el.dataset.borderColor) {
+      currentBorderColor = el.dataset.borderColor;
+      updateColorDots(borderColorRow, el.dataset.borderColor, 'border-color');
+    }
+  }
+
+  function updateColorDots(row, color, attr) {
+    var dots = row.querySelectorAll('.color-dot');
+    var found = false;
+    for (var i = 0; i < dots.length; i++) {
+      if (dots[i].dataset.custom) continue;
+      var dotColor = dots[i].dataset[attr];
+      var match = dotColor && dotColor.toLowerCase() === color.toLowerCase();
+      dots[i].classList.toggle('active', match);
+      if (match) found = true;
+    }
+    // 如果没有匹配的预设色，则所有预设取消高亮
+    if (!found) {
+      for (var j = 0; j < dots.length; j++) {
+        if (!dots[j].dataset.custom) dots[j].classList.remove('active');
+      }
+    }
+  }
+
+  function updateToolbarState() {
+    var hasImage = canvasWrap.style.display !== 'none' && bgImage.src;
+    addTextBtn.disabled = !hasImage;
+    addBubbleBtn.disabled = !hasImage;
+    fontBtn.disabled = !selectedItem || (selectedItem.dataset.type !== 'text' && selectedItem.dataset.type !== 'bubble');
+    resetBtn.disabled = !hasImage;
+    deleteSelectedBtn.disabled = !selectedItem;
+
+    if (selectedItem) {
+      opacitySlider.disabled = false;
+      borderSlider.disabled = selectedItem.dataset.type !== 'bubble';
+    } else {
+      opacitySlider.disabled = true;
+      borderSlider.disabled = true;
+    }
+  }
+
+  // ★★★ 更新规格区显示：只在选中元素时显示 ★★★
+  function updateSpecArea() {
+    if (!selectedItem) {
+      specArea.style.display = 'none';
+      return;
+    }
+
+    specArea.style.display = 'flex';
+    var type = selectedItem.dataset.type;
+
+    // 样式面板：只对对话框显示
+    document.getElementById('stylePanel').style.display = type === 'bubble' ? 'block' : 'none';
+    // 尾巴面板：只对对话框显示
+    document.getElementById('tailPanel').style.display = type === 'bubble' ? 'block' : 'none';
+    // 颜色面板：都显示
+    document.getElementById('colorPanel').style.display = 'block';
+    // 尺寸面板：都显示
+    document.getElementById('sizePanel').style.display = 'block';
+    // 边框面板：都显示
+    document.getElementById('borderPanel').style.display = 'block';
+
+    // 颜色面板中背景/边框颜色：只对对话框显示
+    bgColorRow.style.display = type === 'bubble' ? 'flex' : 'none';
+    bgColorLabel.style.display = type === 'bubble' ? 'block' : 'none';
+    borderColorRow.style.display = type === 'bubble' ? 'flex' : 'none';
+    borderColorLabel.style.display = type === 'bubble' ? 'block' : 'none';
+
+    // 尺寸面板中宽高/内边距/圆角：只对对话框显示
+    widthRow.style.display = type === 'bubble' ? 'flex' : 'none';
+    heightRow.style.display = type === 'bubble' ? 'flex' : 'none';
+    paddingRow.style.display = type === 'bubble' ? 'flex' : 'none';
+    radiusRow.style.display = type === 'bubble' ? 'flex' : 'none';
+
+    // 尾巴滑块：选了尾巴才显示
+    if (type === 'bubble') {
+      var tail = selectedItem.dataset.tail || 'none';
+      tailSizeRow.style.display = tail !== 'none' ? 'flex' : 'none';
+      tailSkewRow.style.display = tail !== 'none' ? 'flex' : 'none';
+
+      // 高亮当前样式
+      var style = selectedItem.dataset.style || 'rounded';
+      styleScroll.querySelectorAll('.style-chip').forEach(function(chip) {
+        chip.classList.toggle('active', chip.dataset.style === style);
+      });
+      tailScroll.querySelectorAll('.style-chip').forEach(function(chip) {
+        chip.classList.toggle('active', chip.dataset.tail === tail);
+      });
+    }
+  }
+
+  function genId() {
+    return 'item_' + (++itemIdCounter) + '_' + Date.now();
+  }
+
+  // ==================== 拖拽 ====================
+  function makeDraggable(el) {
+    var startX = 0, startY = 0, startLeft = 0, startTop = 0;
+    var isDragging = false;
+
+    el.addEventListener('pointerdown', function(e) {
+      if (e.target.closest('.delete-btn') || e.target.closest('.resize-handle')) return;
+      if (el.querySelector('.editing')) return;
+      e.preventDefault();
+      selectItem(el);
+
+      var wrapRect = canvasWrap.getBoundingClientRect();
+      var elRect = el.getBoundingClientRect();
+      startLeft = elRect.left - wrapRect.left;
+      startTop = elRect.top - wrapRect.top;
+      startX = e.clientX;
+      startY = e.clientY;
+      isDragging = true;
+      try { el.setPointerCapture(e.pointerId); } catch(_) {}
+      el.style.cursor = 'grabbing';
+    });
+
+    el.addEventListener('pointermove', function(e) {
+      if (!isDragging) return;
+      e.preventDefault();
+      var dx = e.clientX - startX;
+      var dy = e.clientY - startY;
+      var newLeft = startLeft + dx;
+      var newTop = startTop + dy;
+      var wrapRect = canvasWrap.getBoundingClientRect();
+      var elRect = el.getBoundingClientRect();
+      var maxLeft = wrapRect.width - elRect.width + 20;
+      var maxTop = wrapRect.height - elRect.height + 20;
+      newLeft = Math.max(-10, Math.min(newLeft, maxLeft));
+      newTop = Math.max(-10, Math.min(newTop, maxTop));
+      el.style.left = newLeft + 'px';
+      el.style.top = newTop + 'px';
+    });
+
+    el.addEventListener('pointerup', function(e) {
+      if (!isDragging) return;
+      isDragging = false;
+      el.style.cursor = 'grab';
+      try { el.releasePointerCapture(e.pointerId); } catch(_) {}
+    });
+
+    el.addEventListener('pointercancel', function() {
+      isDragging = false;
+      el.style.cursor = 'grab';
+    });
+
+    el.addEventListener('dblclick', function(e) {
+      if (el.dataset.type === 'text' || el.dataset.type === 'bubble') {
+        e.stopPropagation();
+        startEditing(el);
+      }
+    });
+
+    var lastTap = 0;
+    el.addEventListener('touchend', function(e) {
+      var now = Date.now();
+      if (now - lastTap < 300) {
+        e.preventDefault();
+        if (el.dataset.type === 'text' || el.dataset.type === 'bubble') {
+          startEditing(el);
+        }
+      }
+      lastTap = now;
+    }, { passive: false });
+  }
+
+  function startEditing(el) {
+    if (el.querySelector('.editing')) return;
+    var contentEl = el.querySelector('.content');
+    if (!contentEl) return;
+    var originalText = contentEl.textContent || '';
+    var editor = document.createElement('div');
+    editor.className = 'editing';
+    editor.contentEditable = 'true';
+    editor.style.outline = 'none';
+    editor.style.minWidth = '20px';
+    editor.style.display = 'inline-block';
+    editor.textContent = originalText;
+    contentEl.style.display = 'none';
+    el.appendChild(editor);
+    editor.focus();
+    try {
+      var range = document.createRange();
+      range.selectNodeContents(editor);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch(_) {}
+
+    function finish() {
+      var newText = editor.innerText || editor.textContent || '';
+      if (!newText.trim()) newText = '文字';
+      contentEl.textContent = newText;
+      contentEl.style.display = '';
+      editor.remove();
+      el.dataset.text = newText;
+    }
+
+    editor.addEventListener('blur', finish);
+    editor.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); editor.blur(); }
+      if (e.key === 'Escape') { editor.textContent = originalText; editor.blur(); }
+    });
+  }
+
+  function setupResize(el, handle) {
+    var startX = 0, startY = 0, startSize = 0, resizing = false;
+
+    handle.addEventListener('pointerdown', function(e) {
+      e.stopPropagation();
+      e.preventDefault();
+      resizing = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      startSize = parseInt(el.dataset.fontSize || '22', 10);
+      try { handle.setPointerCapture(e.pointerId); } catch(_) {}
+    });
+
+    handle.addEventListener('pointermove', function(e) {
+      if (!resizing) return;
+      e.preventDefault();
+      var dx = e.clientX - startX;
+      var dy = e.clientY - startY;
+      var delta = Math.max(dx, dy) / 2;
+      var newSize = Math.round(startSize + delta);
+      newSize = Math.max(12, Math.min(120, newSize));
+      el.dataset.fontSize = newSize;
+      el.style.fontSize = newSize + 'px';
+      if (selectedItem === el) {
+        fontSizeSlider.value = newSize;
+        fontSizeVal.textContent = newSize;
+        currentFontSize = newSize;
+      }
+    });
+
+    handle.addEventListener('pointerup', function(e) {
+      resizing = false;
+      try { handle.releasePointerCapture(e.pointerId); } catch(_) {}
+    });
+  }
+
+  // ==================== 应用样式 ====================
+  function applyBubbleStyle(el) {
+    var style = el.dataset.style || 'rounded';
+    var tail = el.dataset.tail || 'none';
+    var bgColor = el.dataset.bgColor || '#ffffff';
+    var borderColor = el.dataset.borderColor || '#1a1d21';
+    var borderWidth = parseInt(el.dataset.borderWidth || '0', 10);
+    var radius = parseInt(el.dataset.radius || '20', 10);
+    var opacity = parseInt(el.dataset.opacity || '100', 10);
+    var padding = parseInt(el.dataset.padding || '12', 10);
+    var font = el.dataset.font || currentFont;
+    var width = parseInt(el.dataset.width || '0', 10);
+    var height = parseInt(el.dataset.height || '0', 10);
+    var tailSize = parseInt(el.dataset.tailSize || '14', 10);
+    var tailSkew = parseInt(el.dataset.tailSkew || '0', 10);
+
+    el.className = 'draggable-item bubble-block';
+    el.classList.add('shape-' + style);
+    el.classList.remove('tail-none', 'tail-bottom-left', 'tail-bottom-right',
+                        'tail-top-left', 'tail-top-right', 'tail-left', 'tail-right');
+    if (tail !== 'none') el.classList.add('tail-' + tail);
+    else el.classList.add('tail-none');
+
     el.style.background = bgColor;
     el.style.padding = padding + 'px ' + (padding + 4) + 'px';
     if (style !== 'ellipse' && style !== 'circle' && style !== 'thought') {
